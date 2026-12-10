@@ -50,6 +50,69 @@ The supplied configuration uses INR. Budget and cap variables use integer **pais
 
 New campaign, ad-set, and ad create requests specify `PAUSED`. The executor checks human approval for live activation and budget changes. Creating a file named `KILL_SWITCH` in the working directory blocks subsequent guarded operations. Existing active ads can continue delivering. Meta account spending controls and the remote delivery state should be checked separately before enabling writes.
 
+## Read the daily brief
+
+Start with the **mode and kill-switch status** at the bottom of the brief. In a mock run, even a successful execution refers to a simulated action.
+
+| Section | What to look for |
+| --- | --- |
+| Account performance | Spend, revenue, purchases, cost per acquisition (CPA), and return on ad spend (ROAS). For example, ₹1,000 spent on four purchases gives a CPA of ₹250. ₹3,000 in attributed revenue on that spend gives a ROAS of 3×. |
+| Fatigue and anomalies | The affected entity, metric, and change in performance. A rise in frequency alongside a fall in click-through rate is a reason to inspect the creative. Missing conversion data also warrants a tracking check. |
+| Budget pacing | Counts of under- and over-pacing entities and projected monthly spend. The projection estimates where current spending could lead. Actual charges come from the ad account. |
+| Skeptic review and pending approvals | The skeptic classifies proposals. A pending queue entry still needs a decision. Read its target, requested change, reason, and supporting metrics together. |
+| Executions | Counts of succeeded, failed, and skipped actions for this run. An empty execution section or a zero count is expected when there are no eligible approvals. |
+
+### Trace a proposal in SQLite
+
+Each proposal has an approval ID. If a brief raises a question about a budget change, inspect the row for its exact payload and execution error. With the optional SQLite CLI installed, run these read-only queries from the repository root after your first review. Substitute your configured path if you changed `DB_PATH`.
+
+```sh
+sqlite3 -readonly -header -column ./data/automator.db \
+  "SELECT id, action_type, entity_id, risk_level, status FROM approval_queue ORDER BY id DESC LIMIT 10;"
+
+sqlite3 -readonly -header -column ./data/automator.db \
+  "SELECT id, payload, reason, execution_error FROM approval_queue WHERE id = 1;"
+```
+
+Replace `1` with the ID you want to inspect. The application exposes `decideApproval` for integrations that supply an approval ID, a decision, and the identity of the reviewer. This release has no interactive approval CLI or authenticated email-reply handler. An `EXECUTING` row after an interrupted run deserves reconciliation with Meta before anyone retries a write. [Approval implementation](src/safety/approval.ts)
+
+## Tune the example account
+
+These values come from the supplied template. They describe separate checks and use different units.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `TARGET_CPA_PAISE` | `50000` | Target acquisition cost of ₹500 per purchase |
+| `MAX_DAILY_BUDGET_CHANGE_PCT` | `20` | Maximum percentage change used by the budget guard |
+| `MIN_SPEND_PAISE` | `100000` | Minimum spend of ₹1,000 for the minimum-data check |
+| `MIN_CONVERSIONS` | `2` | Minimum recorded conversions for that check |
+| `MIN_DAYS` | `3` | Minimum distinct days with metric rows |
+| `DB_PATH` | `./data/automator.db` | SQLite file holding account history, proposals, and execution records |
+
+Use a separate database path for each account and for seeded demonstrations. Run the seed command only against the demonstration database. Restart the process after editing its environment configuration.
+
+## Verify behavior locally
+
+Run `npm test` for the full suite. To investigate one aspect of the workflow, pass its test file to the same command.
+
+```sh
+npm test -- tests/unit/spend_caps.test.ts
+npm test -- tests/scenarios/pixel_failure.test.ts
+npm test -- tests/unit/reviewer_boundary.test.ts
+```
+
+The first file exercises the local spend-cap calculations. The second uses synthetic metrics to check how the agents respond to missing reporting and lost conversions. The third substitutes a fake Meta SDK and inspects the token argument, paused-create parameters, and number of create submissions after a read-back timeout. A sandbox integration run is still needed to validate account permissions and Meta's acceptance of the actual payloads.
+
+## Troubleshooting the first run
+
+| Symptom | What to check |
+| --- | --- |
+| Node cannot find `dist/orchestrator.js` | Run `npm ci` and `npm run build` from the directory containing `package.json`. Start the program after the build succeeds. |
+| The brief has little or no performance history | Confirm the seed and review commands point to the same `DB_PATH`. Older demo metrics can fall outside the analysis window. For a fresh demonstration, choose a new database path and repeat initialization and seeding. |
+| The terminal stays open after the first brief | `npm start` launches the scheduler. Use `npm start -- --once` for a single run. |
+| A scheduled review appears at an unexpected hour | Check `META_ACCOUNT_TIMEZONE`. The scheduler also runs once immediately at startup. |
+| An approval appears but no change occurs | Check the operation mode, queue status, and switch state. Read the row's `execution_error` for the specific reason a write failed. |
+
 ## Where to look
 
 | Path | Contents |
