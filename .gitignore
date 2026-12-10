@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+data/
+logs/
+coverage/
+*.sqlite*
+*.db*
+KILL_SWITCH
