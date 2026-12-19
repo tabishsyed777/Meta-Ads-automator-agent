@@ -125,3 +125,18 @@ The first file exercises the local spend-cap calculations. The second uses synth
 | [tests](tests) | Test suites, including fake-SDK regressions for paused creation and duplicate submissions |
 
 Released under the [MIT License](LICENSE).
+
+---
+
+## Architecture & Repository Map
+
+```mermaid
+flowchart TD
+    root["Meta-Ads-automator-agent"]
+    root --> n0["src/ (33 files): Core source"]
+    root --> n1["tests/ (17 files): Automated tests"]
+    root --> n2["scripts/ (2 files): Helper scripts"]
+    root --> n3[".env.example: Project file"]
+    root --> n4["package.json: Node.js manifest & scripts"]
+    root --> n5["tsconfig.json: TypeScript config"]
+```
