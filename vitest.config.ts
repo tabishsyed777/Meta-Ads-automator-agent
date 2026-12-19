@@ -31,10 +31,6 @@ export default defineConfig({
     sequence: {
       hooks: 'list',
     },
-    env: {
-      USE_TEST_DATABASE: 'true',
-      DB_TEST_PATH: './data/automator.test.db',
-    },
   },
   resolve: {
     alias: {
